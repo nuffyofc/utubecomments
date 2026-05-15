@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Comments Viewer</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}?v={{ asset_version }}">
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f4f4f7;
+            --bg-overlay: rgba(244, 244, 247, 0.90);
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-muted: #666666;
+            --border-radius: 16px;
+            --shadow-base: 0 4px 12px rgba(0, 0, 0, 0.05);
+            --shadow-hover: 0 12px 24px rgba(0, 0, 0, 0.1);
+            --accent: #2c2c2c;
+            --btn-text: #ffffff;
+            --input-border: #e1e1e1;
+            --input-bg: #ffffff;
+        }
+
+        body.dark-theme {
+            --bg-color: #121212;
+            --bg-overlay: rgba(18, 18, 18, 0.92);
+            --card-bg: #1e1e1e;
+            --text-main: #e0e0e0;
+            --text-muted: #999999;
+            --shadow-base: 0 4px 12px rgba(0, 0, 0, 0.4);
+            --shadow-hover: 0 12px 24px rgba(0, 0, 0, 0.6);
+            --accent: #e0e0e0;
+            --btn-text: #121212;
+            --input-border: #333333;
+            --input-bg: #1e1e1e;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image:
+                linear-gradient(var(--bg-overlay), var(--bg-overlay)),
+                url('{{ url_for('static', filename='img/bgimage.png') }}?v={{ asset_version }}');
+            background-position: center;
+            background-size: cover;
+            background-attachment: fixed;
+            font-family: 'Inter', sans-serif;
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .header {
+            width: 100%;
+            max-width: 1200px;
+            padding: 4rem 2rem 2rem;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            font-weight: 600;
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            margin-bottom: 2rem;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            left: 1.5rem;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .theme-toggle:hover {
+            background-color: rgba(128, 128, 128, 0.1);
+            color: var(--text-main);
+            transform: none;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        input[type="text"], input[type="url"], select {
+            padding: 12px 20px;
+            border-radius: 8px;
+            border: 1px solid var(--input-border);
+            background-color: var(--input-bg);
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+        }
+
+        input[type="text"]:focus, input[type="url"]:focus, select:focus {
+            border-color: var(--accent);
+        }
+
+        input[type="url"] {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        button {
+            background-color: var(--accent);
+            color: var(--btn-text);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #000;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        button:disabled {
+            background-color: #aaa;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Primary CTA (Get Comments): milk-white -> YouTube red */
+        #fetch-btn {
+            --yt-red: #ff0033;
+            --yt-red-hover: #d8002b;
+            --milk: #fff7fb;
+            background: linear-gradient(135deg, var(--milk) 0%, #ffd6e7 35%, var(--yt-red) 100%);
+            color: #1a0b10;
+            position: relative;
+            overflow: visible;
+            border-radius: 999px;
+            padding: 12px 22px;
+            box-shadow:
+                0 10px 22px rgba(255, 0, 51, 0.18),
+                0 2px 0 rgba(0, 0, 0, 0.18) inset;
+            transition: transform 0.12s ease, filter 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        #fetch-btn:hover {
+            background: linear-gradient(135deg, #ffffff 0%, #ffd6e7 28%, var(--yt-red-hover) 100%);
+            transform: translateY(-2px);
+            box-shadow:
+                0 14px 28px rgba(255, 0, 51, 0.26),
+                0 2px 0 rgba(0, 0, 0, 0.18) inset;
+        }
+
+        #fetch-btn:active {
+            transform: translateY(0px) scale(0.99);
+        }
+
+        #fetch-btn:focus-visible {
+            outline: none;
+            box-shadow:
+                0 0 0 3px rgba(255, 0, 51, 0.26),
+                0 14px 28px rgba(255, 0, 51, 0.26),
+                0 2px 0 rgba(0, 0, 0, 0.18) inset;
+        }
+
+        .btn-particles {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        .btn-particle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            opacity: 0;
+            transform: translate3d(0, 0, 0) scale(0.9);
+            animation: particle-float 620ms ease-out forwards;
+            filter: drop-shadow(0 10px 14px rgba(255, 0, 51, 0.18));
+        }
+
+        .btn-particle .petal {
+            width: 100%;
+            height: 100%;
+            display: block;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.0) 55%),
+                        linear-gradient(145deg, #fff0f7 0%, #ffd0e3 35%, #ff8fb6 100%);
+            border-radius: 65% 35% 60% 40% / 70% 40% 60% 30%;
+            transform: rotate(var(--rot));
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.10) inset;
+        }
+
+        @keyframes particle-float {
+            0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
+            10% { opacity: 1; }
+            100% { opacity: 0; transform: translate3d(var(--dx), var(--dy), 0) scale(1.05) rotate(8deg); }
+        }
+
+        .filter-container {
+            width: 100%;
+            max-width: 1200px;
+            padding: 0 2rem;
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+            gap: 1rem;
+        }
+
+        .search-bar {
+            flex: 1;
+            max-width: 500px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .search-bar input {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .deck {
+            width: 100%;
+            max-width: 1200px;
+            padding: 0 2rem 4rem;
+            box-sizing: border-box;
+            column-width: 320px;
+            column-gap: 24px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 24px;
+            box-shadow: var(--shadow-base);
+            transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            opacity: 1;
+            break-inside: avoid;
+            page-break-inside: avoid;
+            margin-bottom: 24px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .card.hidden {
+            display: none !important;
+        }
+
+        .card:hover {
+            transform: translateY(-6px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .card-header, .author, .date {
+            display: none !important;
+        }
+
+        .text {
+            font-size: 1.05rem;
+            line-height: 1.6;
+            color: var(--text-main);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .replies {
+            margin-top: 1rem;
+            padding-left: 1rem;
+            border-left: 2px solid var(--input-border);
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .reply-text {
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: var(--text-muted);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .spinner {
+            display: none;
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(0,0,0,0.1);
+            border-left-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 40px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            color: #d32f2f;
+            text-align: center;
+            margin-bottom: 2rem;
+            display: none;
+            max-width: 800px;
+            padding: 0 2rem;
+            box-sizing: border-box;
+            word-break: break-word;
+        }
+        
+        @media (max-width: 768px) {
+            .deck {
+                column-width: 100%;
+            }
+            .filter-container {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .search-bar {
+                max-width: 100%;
+            }
+        }
+
+        /* Advanced cookie settings removed (server uses YOUTUBE_API_KEY). */
+
+        .instructions {
+            max-width: 800px;
+            margin: 1rem auto 0;
+            padding: 14px 16px;
+            background: rgba(128, 128, 128, 0.08);
+            border: 1px solid rgba(128, 128, 128, 0.18);
+            border-radius: 12px;
+            text-align: left;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            line-height: 1.4;
+        }
+
+        .instructions ul {
+            margin: 0.25rem 0 0;
+            padding-left: 1.2rem;
+        }
+
+        .video-preview {
+            display: none;
+            width: 100%;
+            max-width: 800px;
+            margin: 1rem auto 0;
+            padding: 14px 16px;
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow-base);
+            box-sizing: border-box;
+        }
+
+        .video-preview a {
+            color: inherit;
+            text-decoration: none;
+            display: flex;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .video-preview img {
+            width: 160px;
+            height: 90px;
+            border-radius: 10px;
+            object-fit: cover;
+            background: rgba(128, 128, 128, 0.15);
+            flex: 0 0 auto;
+        }
+
+        .video-preview .meta {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .video-preview .meta .label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .video-preview .meta .value {
+            font-size: 0.95rem;
+            color: var(--text-main);
+            word-break: break-word;
+        }
+
+        .author {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body class="dark-theme">
+
+    <button id="theme-toggle" class="theme-toggle" aria-label="Toggle Dark Mode">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="moon-icon">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="sun-icon" style="display: none;">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+    </button>
+
+    <div class="header">
+        <h1>YouTube Comments Viewer</h1>
+        <p class="subtitle">Paste a link, then browse and search comments.</p>
+        
+        <form class="controls" id="fetch-form">
+            <input type="url" id="url-input" placeholder="Paste YouTube video URL here..." required>
+            <button type="submit" id="fetch-btn">Get Comments</button>
+        </form>
+
+        <div class="instructions" id="instructions">
+            <div><strong>How to use:</strong></div>
+            <ul>
+                <li>Paste a YouTube video URL (watch / shorts / youtu.be).</li>
+                <li>Click <strong>Get Comments</strong>.</li>
+                <li>Use the search box to filter by words or author name.</li>
+            </ul>
+        </div>
+
+        <div class="video-preview" id="video-preview">
+            <a id="video-link" href="#" target="_blank" rel="noopener noreferrer">
+                <img id="video-thumb" alt="YouTube thumbnail" />
+                <div class="meta">
+                    <div class="label">Video</div>
+                    <div class="value" id="video-id"></div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <div class="error" id="error-msg"></div>
+
+    <div class="filter-container" id="filter-container" style="display: none;">
+        <div class="search-bar">
+            <input type="text" id="search-input" placeholder="Search comments or authors (e.g., 'funny', 'help')...">
+        </div>
+    </div>
+
+    <div class="spinner" id="loading-spinner"></div>
+
+    <div class="deck" id="deck"></div>
+
+    <script>
+        const form = document.getElementById('fetch-form');
+        const urlInput = document.getElementById('url-input');
+        const fetchBtn = document.getElementById('fetch-btn');
+        const deck = document.getElementById('deck');
+        const spinner = document.getElementById('loading-spinner');
+        const errorMsg = document.getElementById('error-msg');
+        const filterContainer = document.getElementById('filter-container');
+        const searchInput = document.getElementById('search-input');
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const moonIcon = document.querySelector('.moon-icon');
+        const sunIcon = document.querySelector('.sun-icon');
+        const instructions = document.getElementById('instructions');
+        const videoPreview = document.getElementById('video-preview');
+        const videoLink = document.getElementById('video-link');
+        const videoThumb = document.getElementById('video-thumb');
+        const videoIdNode = document.getElementById('video-id');
+        const subtitle = document.querySelector('.subtitle');
+
+        let currentComments = [];
+
+        // Particle effect for the primary CTA button
+        const particleLayer = document.createElement('span');
+        particleLayer.className = 'btn-particles';
+        fetchBtn.appendChild(particleLayer);
+
+        function spawnParticles(count, intensity = 1) {
+            const rect = fetchBtn.getBoundingClientRect();
+            const w = Math.max(1, rect.width);
+            const h = Math.max(1, rect.height);
+
+            for (let i = 0; i < count; i++) {
+                const p = document.createElement('span');
+                p.className = 'btn-particle';
+                const petal = document.createElement('span');
+                petal.className = 'petal';
+                p.appendChild(petal);
+
+                const x = Math.random() * w;
+                const y = Math.random() * h;
+                const angle = Math.random() * Math.PI * 2;
+                const distance = (18 + Math.random() * 26) * intensity;
+                const dx = Math.cos(angle) * distance;
+                const dy = Math.sin(angle) * distance - (10 * intensity);
+
+                const size = 4 + Math.random() * 4;
+                p.style.left = `${x}px`;
+                p.style.top = `${y}px`;
+                p.style.width = `${size}px`;
+                p.style.height = `${size}px`;
+                p.style.setProperty('--dx', `${dx}px`);
+                p.style.setProperty('--dy', `${dy}px`);
+                p.style.setProperty('--rot', `${(Math.random() * 220 - 110).toFixed(0)}deg`);
+                p.style.animationDuration = `${420 + Math.random() * 260}ms`;
+                p.style.animationDelay = `${Math.random() * 30}ms`;
+
+                particleLayer.appendChild(p);
+                p.addEventListener('animationend', () => p.remove(), { once: true });
+            }
+        }
+
+        let hoverParticleTimer = null;
+        fetchBtn.addEventListener('mouseenter', () => {
+            if (fetchBtn.disabled) return;
+            spawnParticles(10, 0.9);
+            hoverParticleTimer = window.setInterval(() => spawnParticles(6, 0.75), 220);
+        });
+        fetchBtn.addEventListener('mouseleave', () => {
+            if (hoverParticleTimer) window.clearInterval(hoverParticleTimer);
+            hoverParticleTimer = null;
+        });
+        fetchBtn.addEventListener('click', () => {
+            if (fetchBtn.disabled) return;
+            spawnParticles(20, 1.15);
+        });
+
+        function setTheme(isDark) {
+            if (isDark) {
+                document.body.classList.add('dark-theme');
+                moonIcon.style.display = 'none';
+                sunIcon.style.display = 'block';
+                localStorage.setItem('theme', 'dark');
+            } else {
+                document.body.classList.remove('dark-theme');
+                moonIcon.style.display = 'block';
+                sunIcon.style.display = 'none';
+                localStorage.setItem('theme', 'light');
+            }
+        }
+
+        // Initialize theme
+        const savedTheme = localStorage.getItem('theme');
+        // Default to dark unless the user explicitly chose light.
+        setTheme(savedTheme ? savedTheme === 'dark' : true);
+
+        themeToggleBtn.addEventListener('click', () => {
+            setTheme(!document.body.classList.contains('dark-theme'));
+        });
+
+        function extractVideoId(url) {
+            const raw = (url || '').trim();
+            if (!raw) return null;
+            if (raw.length === 11 && !raw.includes('/') && !raw.includes('?')) return raw;
+
+            try {
+                const u = new URL(raw);
+                const host = (u.hostname || '').toLowerCase();
+
+                if (host.endsWith('youtu.be')) {
+                    const id = u.pathname.replace(/^\/+/, '').split('/')[0];
+                    return id || null;
+                }
+
+                if (host.includes('youtube.com')) {
+                    if (u.pathname === '/watch') return u.searchParams.get('v');
+                    if (u.pathname.startsWith('/shorts/')) return u.pathname.split('/')[2] || null;
+                    if (u.pathname.startsWith('/embed/')) return u.pathname.split('/')[2] || null;
+                }
+            } catch {
+                return null;
+            }
+
+            return null;
+        }
+
+        function updateVideoPreview() {
+            const id = extractVideoId(urlInput.value);
+            if (!id) {
+                videoPreview.style.display = 'none';
+                return;
+            }
+
+            const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+            videoLink.href = watchUrl;
+            videoThumb.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+            videoIdNode.textContent = id;
+            videoPreview.style.display = 'block';
+        }
+
+        urlInput.addEventListener('input', updateVideoPreview);
+        updateVideoPreview();
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const url = urlInput.value.trim();
+            if (!url) return;
+            await fetchComments(url);
+        });
+
+        searchInput.addEventListener('input', () => {
+            const query = searchInput.value.toLowerCase();
+            const cards = deck.querySelectorAll('.card');
+            
+            cards.forEach(card => {
+                const textContent = card.innerText.toLowerCase();
+                if (textContent.includes(query)) {
+                    card.classList.remove('hidden');
+                    card.style.opacity = '1';
+                } else {
+                    card.style.opacity = '0';
+                    setTimeout(() => {
+                        if (card.style.opacity === '0') {
+                            card.classList.add('hidden');
+                        }
+                    }, 300); // Wait for opacity transition before hiding
+                }
+            });
+        });
+
+        async function fetchComments(url) {
+            deck.innerHTML = '';
+            errorMsg.style.display = 'none';
+            filterContainer.style.display = 'none';
+            spinner.style.display = 'block';
+            fetchBtn.disabled = true;
+            if (instructions) instructions.style.display = 'none';
+            updateVideoPreview();
+
+            try {
+                const response = await fetch('/api/fetch', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ 
+                        url
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to fetch comments');
+                }
+
+                currentComments = data.comments;
+                renderComments(currentComments);
+                filterContainer.style.display = 'flex';
+                if (subtitle && data.source) {
+                    subtitle.textContent = `Paste a link, then browse and search comments. (Source: ${data.source})`;
+                }
+
+            } catch (err) {
+                errorMsg.textContent = err.message;
+                errorMsg.style.display = 'block';
+            } finally {
+                spinner.style.display = 'none';
+                fetchBtn.disabled = false;
+                // apply existing search filter if present
+                searchInput.dispatchEvent(new Event('input'));
+            }
+        }
+
+        function renderComments(comments) {
+            if (comments.length === 0) {
+                deck.innerHTML = '<p style="text-align:center;width:100%;color:var(--text-muted);">No comments found for this video.</p>';
+                return;
+            }
+
+            comments.forEach(c => {
+                const card = document.createElement('div');
+                card.className = 'card';
+
+                if (c.author) {
+                    const author = document.createElement('div');
+                    author.className = 'author';
+                    author.textContent = c.author;
+                    card.appendChild(author);
+                }
+                
+                const text = document.createElement('div');
+                text.className = 'text';
+                text.textContent = c.text; // Text content prevents XSS automatically
+                
+                card.appendChild(text);
+
+                if (c.replies && c.replies.length > 0) {
+                    const iconWrap = document.createElement('div');
+                    iconWrap.style.display = 'flex';
+                    iconWrap.style.alignItems = 'center';
+                    iconWrap.style.gap = '6px';
+                    iconWrap.style.marginTop = '12px';
+                    iconWrap.style.marginBottom = '4px';
+                    iconWrap.style.color = 'var(--text-muted)';
+                    iconWrap.style.fontSize = '0.85rem';
+                    
+                    iconWrap.innerHTML = `
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="9 17 4 12 9 7"></polyline>
+                            <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
+                        </svg>
+                        ${c.replies.length} ${c.replies.length === 1 ? 'reply' : 'replies'}
+                    `;
+                    card.appendChild(iconWrap);
+
+                    const repliesContainer = document.createElement('div');
+                    repliesContainer.className = 'replies';
+                    
+                    c.replies.forEach(r => {
+                        const replyNode = document.createElement('div');
+                        replyNode.className = 'reply-text';
+                        replyNode.textContent = r.author ? `${r.author}: ${r.text}` : r.text;
+                        repliesContainer.appendChild(replyNode);
+                    });
+                    
+                    card.appendChild(repliesContainer);
+                }
+                
+                deck.appendChild(card);
+            });
+        }
+    </script>
+</body>
+</html>
